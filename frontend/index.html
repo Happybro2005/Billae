@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Billae - Personal AI Voice Assistant</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Background Glow Blobs -->
+    <div class="glow-blob blob-1"></div>
+    <div class="glow-blob blob-2"></div>
+    <div class="glow-blob blob-3"></div>
+
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-robot logo-icon animate-pulse"></i>
+                <h1>Billae</h1>
+            </div>
+            
+            <div class="status-widget">
+                <div class="status-indicator">
+                    <div id="status-glow" class="glow-circle state-sleeping"></div>
+                    <span id="status-text">Sleeping</span>
+                </div>
+                <p class="status-desc">Listening for "Hello Billae"</p>
+            </div>
+
+            <nav class="nav-menu">
+                <button class="nav-btn active" data-tab="console">
+                    <i class="fa-solid fa-terminal"></i> Console
+                </button>
+                <button class="nav-btn" data-tab="tasks">
+                    <i class="fa-solid fa-list-check"></i> Tasks & Reminders
+                </button>
+                <button class="nav-btn" data-tab="memory">
+                    <i class="fa-solid fa-brain"></i> Memory
+                </button>
+                <button class="nav-btn" data-tab="settings">
+                    <i class="fa-solid fa-sliders"></i> Settings
+                </button>
+                <button class="nav-btn" data-tab="logs">
+                    <i class="fa-solid fa-code"></i> Live Logs
+                </button>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <span class="version">v1.0.0</span>
+                <span class="system-time" id="system-time">12:00 PM</span>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- TAB: CONSOLE -->
+            <section id="tab-console" class="tab-content active">
+                <header class="tab-header">
+                    <h2>AI Voice Assistant</h2>
+                    <div class="connection-badge" id="conn-badge">
+                        <span class="badge-dot dot-offline"></span>
+                        <span class="badge-text">Connecting...</span>
+                    </div>
+                </header>
+
+                <div class="console-grid">
+                    <!-- Chat Container -->
+                    <div class="chat-card glass-card">
+                        <div class="chat-messages" id="chat-messages">
+                            <!-- Welcoming card -->
+                            <div class="message assistant">
+                                <div class="msg-avatar">B</div>
+                                <div class="msg-bubble">
+                                    Hello, boss. I'm Billae, your personal AI companion. Speak "Hello Billae" or type a command below to get started.
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Visualizer Waveform Container -->
+                        <div class="visualizer-container" id="visualizer-container">
+                            <div class="audio-waves" id="audio-waves">
+                                <span class="stroke"></span>
+                                <span class="stroke"></span>
+                                <span class="stroke"></span>
+                                <span class="stroke"></span>
+                                <span class="stroke"></span>
+                                <span class="stroke"></span>
+                                <span class="stroke"></span>
+                            </div>
+                            <span id="visualizer-label">Sleeping...</span>
+                        </div>
+
+                        <!-- Chat Input Box -->
+                        <div class="chat-input-area">
+                            <button id="mic-btn" class="mic-button" title="Speak to Billae">
+                                <i class="fa-solid fa-microphone"></i>
+                            </button>
+                            <input type="text" id="query-input" placeholder="Ask Billae something..." autocomplete="off">
+                            <button id="send-btn" class="send-button">
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Widgets Panel -->
+                    <div class="console-widgets">
+                        <!-- Upcoming Calendar Widget -->
+                        <div class="widget-card glass-card">
+                            <h3><i class="fa-regular fa-calendar-days text-primary"></i> Today's Schedule</h3>
+                            <div class="widget-body" id="calendar-widget-body">
+                                <p class="loading-text">No calendar synced yet.</p>
+                            </div>
+                        </div>
+                        <!-- Active Reminders Widget -->
+                        <div class="widget-card glass-card">
+                            <h3><i class="fa-regular fa-bell text-accent"></i> Active Alarms</h3>
+                            <div class="widget-body" id="reminder-widget-body">
+                                <p class="loading-text">No pending reminders.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: TASKS -->
+            <section id="tab-tasks" class="tab-content">
+                <header class="tab-header">
+                    <h2>Tasks & Reminders Manager</h2>
+                </header>
+                
+                <div class="tasks-grid">
+                    <!-- Task Panel -->
+                    <div class="tasks-panel glass-card">
+                        <div class="panel-header">
+                            <h3>Task Checklist</h3>
+                            <button class="btn btn-sm btn-primary" onclick="openAddTaskModal()"><i class="fa-solid fa-plus"></i> New Task</button>
+                        </div>
+                        <div class="task-list" id="task-list-container">
+                            <!-- Tasks loaded dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Reminders Panel -->
+                    <div class="reminders-panel glass-card">
+                        <div class="panel-header">
+                            <h3>Scheduled Reminders</h3>
+                            <button class="btn btn-sm btn-accent" onclick="openAddReminderModal()"><i class="fa-solid fa-plus"></i> Add Alert</button>
+                        </div>
+                        <div class="reminder-list" id="reminder-list-container">
+                            <!-- Reminders loaded dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: MEMORY -->
+            <section id="tab-memory" class="tab-content">
+                <header class="tab-header">
+                    <h2>Long-term Memory Bank</h2>
+                    <p class="subtitle">Facts and preferences Billae remembers about you.</p>
+                </header>
+                
+                <div class="memory-container glass-card">
+                    <div class="panel-header">
+                        <h3>Remembered Entities</h3>
+                        <div class="add-memory-bar">
+                            <input type="text" id="mem-key-input" placeholder="e.g. girlfriend">
+                            <input type="text" id="mem-val-input" placeholder="e.g. Anjali">
+                            <button class="btn btn-primary" id="save-mem-btn"><i class="fa-solid fa-save"></i> Save</button>
+                        </div>
+                    </div>
+                    
+                    <div class="memory-grid" id="memory-grid-container">
+                        <!-- Memories loaded dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: SETTINGS -->
+            <section id="tab-settings" class="tab-content">
+                <header class="tab-header">
+                    <h2>System Configurations</h2>
+                </header>
+
+                <div class="settings-grid">
+                    <!-- General Settings -->
+                    <div class="settings-card glass-card">
+                        <h3><i class="fa-solid fa-brain"></i> LLM Configuration</h3>
+                        <div class="form-group">
+                            <label>LLM Provider</label>
+                            <select id="setting-llm-provider">
+                                <option value="openai">OpenAI (GPT Models)</option>
+                                <option value="ollama">Ollama (Local Models)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>API Base URL</label>
+                            <input type="text" id="setting-openai-base" placeholder="https://api.openai.com/v1">
+                        </div>
+                        <div class="form-group">
+                            <label>Model Name</label>
+                            <input type="text" id="setting-llm-model" placeholder="gpt-4o-mini">
+                        </div>
+                        <div class="form-group">
+                            <label>API Key / Token</label>
+                            <input type="password" id="setting-openai-key" placeholder="Enter API Key">
+                        </div>
+                        <button class="btn btn-primary" onclick="saveLLMSettings()">Save LLM Config</button>
+                    </div>
+
+                    <!-- Voice Settings -->
+                    <div class="settings-card glass-card">
+                        <h3><i class="fa-solid fa-volume-high"></i> Voice & Speech</h3>
+                        <div class="form-group">
+                            <label>TTS Provider</label>
+                            <select id="setting-tts-provider">
+                                <option value="sapi5">Offline local (Windows SAPI5)</option>
+                                <option value="elevenlabs">ElevenLabs API (High Quality)</option>
+                                <option value="web">Web Browser Synthesis (Fallback)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>ElevenLabs API Key</label>
+                            <input type="password" id="setting-elevenlabs-key" placeholder="ElevenLabs API Key">
+                        </div>
+                        <div class="form-group">
+                            <label>STT Provider</label>
+                            <select id="setting-stt-provider">
+                                <option value="google">Google Web Speech (Free, Online)</option>
+                                <option value="whisper">OpenAI Whisper API</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary" onclick="saveVoiceSettings()">Save Voice Config</button>
+                    </div>
+
+                    <!-- Integration - WhatsApp Web -->
+                    <div class="settings-card glass-card">
+                        <h3><i class="fa-brands fa-whatsapp text-success"></i> WhatsApp Web</h3>
+                        <div class="form-group flex-row">
+                            <label>Enable WhatsApp Web Integration</label>
+                            <input type="checkbox" id="setting-whatsapp-enabled">
+                        </div>
+                        
+                        <div id="whatsapp-qr-container" class="qr-box hidden">
+                            <p>Scan this QR code with WhatsApp on your phone to link Billae:</p>
+                            <img id="whatsapp-qr-img" src="" alt="WhatsApp QR Code">
+                            <button class="btn btn-sm btn-secondary mt-10" onclick="refreshWhatsAppQR()">Refresh QR</button>
+                        </div>
+                        
+                        <button class="btn btn-success" onclick="saveWhatsAppSettings()">Save WhatsApp Configuration</button>
+                    </div>
+
+                    <!-- Integration - Google Calendar -->
+                    <div class="settings-card glass-card">
+                        <h3><i class="fa-brands fa-google text-primary"></i> Google Calendar</h3>
+                        <p class="settings-desc">Link Billae to your Google Calendar to manage schedules.</p>
+                        
+                        <div class="calendar-auth-section">
+                            <button class="btn btn-primary" id="cal-auth-btn" onclick="startGoogleCalendarAuth()">
+                                <i class="fa-solid fa-link"></i> Link Google Calendar
+                            </button>
+                            
+                            <div id="cal-code-entry" class="form-group hidden mt-10">
+                                <label>Paste Authorization Code here:</label>
+                                <div class="input-group">
+                                    <input type="text" id="cal-auth-code" placeholder="Enter OAuth Code">
+                                    <button class="btn btn-accent" onclick="submitGoogleCalendarCode()">Submit</button>
+                                </div>
+                                <a id="cal-auth-url" href="#" target="_blank" class="auth-link">Click here to retrieve your authentication code</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB: LOGS -->
+            <section id="tab-logs" class="tab-content">
+                <header class="tab-header">
+                    <h2>Live Terminal Logs</h2>
+                    <button class="btn btn-sm btn-secondary" onclick="clearTerminalLogs()">Clear Logs</button>
+                </header>
+                
+                <div class="terminal-card glass-card">
+                    <div class="terminal-header">
+                        <div class="terminal-buttons">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+                        <span class="terminal-title">billae_service.log</span>
+                    </div>
+                    <div class="terminal-body" id="log-terminal">
+                        <!-- Streamed logs from websockets -->
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: ADD TASK -->
+    <div id="task-modal" class="modal-overlay hidden">
+        <div class="modal-card glass-card">
+            <h3>Create New Task</h3>
+            <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="task-title-input" placeholder="e.g. Buy Groceries">
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <textarea id="task-desc-input" placeholder="Extra details..."></textarea>
+            </div>
+            <div class="form-group">
+                <label>Priority</label>
+                <select id="task-priority-input">
+                    <option value="Low">Low</option>
+                    <option value="Medium" selected>Medium</option>
+                    <option value="High">High</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <input type="text" id="task-cat-input" placeholder="General, Work, Gym, Habits">
+            </div>
+            <div class="form-group">
+                <label>Deadline (YYYY-MM-DD)</label>
+                <input type="date" id="task-dl-input">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeTaskModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="submitTask()">Add Task</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD REMINDER -->
+    <div id="reminder-modal" class="modal-overlay hidden">
+        <div class="modal-card glass-card">
+            <h3>Schedule Reminder Alert</h3>
+            <div class="form-group">
+                <label>Message</label>
+                <input type="text" id="rem-msg-input" placeholder="e.g. Drink water">
+            </div>
+            <div class="form-group">
+                <label>Alarm Time</label>
+                <input type="datetime-local" id="rem-time-input">
+            </div>
+            <div class="form-group">
+                <label>Repeat Interval</label>
+                <select id="rem-interval-input">
+                    <option value="">None (One-shot)</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="every 2 hours">Every 2 hours</option>
+                    <option value="every 30 minutes">Every 30 minutes</option>
+                </select>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeReminderModal()">Cancel</button>
+                <button class="btn btn-accent" onclick="submitReminder()">Schedule Alert</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

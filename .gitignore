@@ -1,0 +1,27 @@
+# Databases
+*.db
+*.db-journal
+*.sqlite
+
+# Keys and Secrets
+.billae_key
+*.key
+*.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.venv/
+venv/
+ENV/
+
+# Logs
+backend/logs/
+*.log
+
+# IDEs
+.vscode/
+.idea/
