@@ -1,5 +1,7 @@
 # Billae - Virtual Voice Assistant & Automation Hub
 
+![Billae Banner](./docs/billae_banner.jpg)
+
 Billae is a virtual voice assistant and scheduler designed to handle task automation, voice commands, calendars, messaging, and system control.
 
 ## Key Features
