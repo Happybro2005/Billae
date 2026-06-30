@@ -2,7 +2,7 @@ import os
 import time
 import requests
 import threading
-from backend.app import logger, broadcast_ws
+from backend.app import logger, send_ui_event
 from backend import database
 
 PLAYWRIGHT_AVAILABLE = False
@@ -153,13 +153,7 @@ def run_whatsapp_automation_service():
                 logger.warning("WhatsApp Web QR Code found! Saving QR screenshot...")
                 whatsapp_page.screenshot(path=qr_output)
                 # Notify frontend to display QR
-                import asyncio
-                try:
-                    loop = asyncio.get_event_loop()
-                    if loop.is_running():
-                        asyncio.run_coroutine_threadsafe(broadcast_ws("whatsapp_qr", "/assets/whatsapp_qr.png"), loop)
-                except Exception:
-                    pass
+                send_ui_event("whatsapp_qr", "/assets/whatsapp_qr.png")
             else:
                 # Check if we are logged in (search bar or chat list is visible)
                 # Selector for search bar/new chat

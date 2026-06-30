@@ -3,6 +3,9 @@ import subprocess
 import shutil
 from backend.app import logger
 
+# Track launched processes to prevent Python garbage collection ResourceWarnings
+_launched_processes = []
+
 # Commonly used application paths or commands on Windows
 APP_REGISTRY = {
     "chrome": ["chrome.exe", "chrome"],
@@ -30,7 +33,8 @@ def find_and_launch_app(app_name: str) -> bool:
         # Check if the command exists in PATH
         if shutil.which(cmd.split()[0]):
             try:
-                subprocess.Popen(cmd, shell=True)
+                proc = subprocess.Popen(cmd, shell=True)
+                _launched_processes.append(proc)
                 logger.info(f"Successfully launched app: {app_name} using command: {cmd}")
                 return True
             except Exception as e:
@@ -48,7 +52,8 @@ def find_and_launch_app(app_name: str) -> bool:
     # Fallback: Try launching via Windows 'start' shell command directly
     try:
         # Try to run it as a generic shell start command
-        subprocess.Popen(f"start {app_key}", shell=True)
+        proc = subprocess.Popen(f"start {app_key}", shell=True)
+        _launched_processes.append(proc)
         logger.info(f"Attempted fallback launch for: {app_name} via shell start")
         return True
     except Exception as e:

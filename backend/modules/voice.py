@@ -2,7 +2,7 @@ import os
 import time
 import requests
 import threading
-from backend.app import logger, broadcast_ws
+from backend.app import logger, send_ui_event
 from backend import database
 
 # Flag to check if libraries are available
@@ -29,13 +29,7 @@ def speak(text: str):
     logger.info(f"Billae says: '{text}'")
     
     # Broadcast to UI chat log
-    import asyncio
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            asyncio.run_coroutine_threadsafe(broadcast_ws("assistant_response", text), loop)
-    except Exception:
-        pass
+    send_ui_event("assistant_response", text)
 
     provider = database.get_setting("tts_provider", "sapi5")
     
@@ -131,13 +125,7 @@ def speak_elevenlabs(text: str, api_key: str) -> bool:
         audio_content = response.content
         audio_base64 = base64.b64encode(audio_content).decode('utf-8')
         
-        import asyncio
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            asyncio.run_coroutine_threadsafe(
-                broadcast_ws("play_audio", {"audio": audio_base64, "type": "audio/mpeg"}), 
-                loop
-            )
+        send_ui_event("play_audio", {"audio": audio_base64, "type": "audio/mpeg"})
         return True
     except Exception as e:
         logger.error(f"ElevenLabs speech failed: {e}")
@@ -145,24 +133,12 @@ def speak_elevenlabs(text: str, api_key: str) -> bool:
 
 def speak_web_fallback(text: str):
     """Fallback: Tells the web client to speak using the browser's SpeechSynthesis API."""
-    import asyncio
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            asyncio.run_coroutine_threadsafe(broadcast_ws("speak_web", text), loop)
-    except Exception as e:
-        logger.error(f"Failed to trigger web TTS fallback: {e}")
+    send_ui_event("speak_web", text)
 
 def trigger_frontend_speak_state(is_speaking: bool):
     """Informs the frontend web page when Billae starts/stops talking to animate UI."""
-    import asyncio
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            state = "speaking" if is_speaking else "idle"
-            asyncio.run_coroutine_threadsafe(broadcast_ws("state_change", state), loop)
-    except Exception:
-        pass
+    state = "speaking" if is_speaking else "idle"
+    send_ui_event("state_change", state)
 
 # ----------------- Speech to Text (STT) -----------------
 
@@ -180,16 +156,12 @@ def listen_local(timeout: int = 5, phrase_time_limit: int = 10) -> str:
             r.adjust_for_ambient_noise(source, duration=0.6)
             
             # Send status update to UI
-            import asyncio
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                asyncio.run_coroutine_threadsafe(broadcast_ws("state_change", "listening"), loop)
+            send_ui_event("state_change", "listening")
                 
             audio = r.listen(source, timeout=timeout, phrase_time_limit=phrase_time_limit)
             
             # Reset UI status
-            if loop.is_running():
-                asyncio.run_coroutine_threadsafe(broadcast_ws("state_change", "processing"), loop)
+            send_ui_event("state_change", "processing")
             
             logger.info("Transcribing audio...")
             

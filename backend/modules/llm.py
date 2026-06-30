@@ -3,7 +3,7 @@ import os
 import json
 import requests
 import datetime
-from backend.app import logger, broadcast_ws
+from backend.app import logger, send_ui_event
 from backend import database
 from backend.modules import memory, music, app_launcher, web_search, voice
 
@@ -101,6 +101,64 @@ def call_llm_api(messages: list) -> str:
         except Exception as e:
             logger.error(f"Error calling Ollama API: {e}")
             return ""
+
+    elif provider == "gemini":
+        api_key = database.get_setting("gemini_api_key")
+        if not api_key:
+            logger.warning("Gemini API key not set. Falling back to local offline parser.")
+            return ""
+        try:
+            contents = []
+            system_instruction_text = ""
+            for msg in messages:
+                role = msg.get("role")
+                content = msg.get("content", "")
+                if role == "system":
+                    system_instruction_text = content
+                elif role == "user":
+                    contents.append({
+                        "role": "user",
+                        "parts": [{"text": content}]
+                    })
+                elif role in ("assistant", "model"):
+                    contents.append({
+                        "role": "model",
+                        "parts": [{"text": content}]
+                    })
+            
+            # Map default or empty model to gemini-1.5-flash
+            gemini_model = model if model else "gemini-1.5-flash"
+            api_base = database.get_setting("gemini_api_base", "https://generativelanguage.googleapis.com/v1beta")
+            if not api_base:
+                api_base = "https://generativelanguage.googleapis.com/v1beta"
+            url = f"{api_base}/models/{gemini_model}:generateContent?key={api_key}"
+            
+            payload = {
+                "contents": contents
+            }
+            if system_instruction_text:
+                payload["systemInstruction"] = {
+                    "parts": [{"text": system_instruction_text}]
+                }
+            payload["generationConfig"] = {
+                "temperature": 0.7,
+                "maxOutputTokens": 500
+            }
+            
+            res = requests.post(url, json=payload, timeout=20)
+            if res.status_code == 200:
+                data = res.json()
+                try:
+                    return data["candidates"][0]["content"]["parts"][0]["text"]
+                except (KeyError, IndexError) as e:
+                    logger.error(f"Error parsing Gemini response: {e}. Raw response: {res.text}")
+                    return ""
+            else:
+                logger.error(f"Gemini API failed with status {res.status_code}: {res.text}")
+                return ""
+        except Exception as e:
+            logger.error(f"Error calling Gemini API: {e}")
+            return ""
             
     return ""
 
@@ -170,10 +228,7 @@ def parse_and_execute_commands(llm_response: str) -> str:
                     # Run search and append results back
                     search_results = web_search.search_web_and_summarize(query)
                     # We can send search result markdown directly to Chat log
-                    import asyncio
-                    loop = asyncio.get_event_loop()
-                    if loop.is_running():
-                        asyncio.run_coroutine_threadsafe(broadcast_ws("search_results", search_results), loop)
+                    send_ui_event("search_results", search_results)
                         
             elif cmd_type == "ADD_TASK":
                 title = args.get("TITLE")
@@ -209,10 +264,7 @@ def parse_and_execute_commands(llm_response: str) -> str:
                 date_val = args.get("DATE", "today")
                 from backend.modules.calendar import get_calendar_summary
                 summary = get_calendar_summary(date_val)
-                import asyncio
-                loop = asyncio.get_event_loop()
-                if loop.is_running():
-                    asyncio.run_coroutine_threadsafe(broadcast_ws("calendar_view", summary), loop)
+                send_ui_event("calendar_view", summary)
                     
             elif cmd_type == "CALENDAR_ADD":
                 title = args.get("TITLE")

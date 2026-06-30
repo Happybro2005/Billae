@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import logging
 import datetime
@@ -22,12 +23,38 @@ class UIWebSocketHandler(logging.Handler):
 
 logger = logging.getLogger("billae")
 logger.setLevel(logging.INFO)
+
+# UI handler
 ui_handler = UIWebSocketHandler()
 ui_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
 logger.addHandler(ui_handler)
 
+# Console handler so logs are visible in terminal
+console_handler = logging.StreamHandler(sys.stdout)
+console_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
+logger.addHandler(console_handler)
+
+# Global main event loop reference for thread-safe websocket broadcasts
+main_loop = None
+
 # Create FastAPI app
 app = FastAPI(title="Billae AI Assistant Backend")
+
+@app.on_event("startup")
+async def startup_event():
+    global main_loop
+    import asyncio
+    main_loop = asyncio.get_running_loop()
+    logger.info("Captured running event loop for thread-safe UI scheduling.")
+
+def send_ui_event(event_type: str, data: Any):
+    """Synchronously sends an event to the UI WebSockets from any thread."""
+    global main_loop
+    if main_loop and main_loop.is_running():
+        import asyncio
+        asyncio.run_coroutine_threadsafe(broadcast_ws(event_type, data), main_loop)
+    else:
+        logger.debug(f"Could not send UI event {event_type} - main loop not running.")
 
 # Enable CORS for development
 app.add_middleware(

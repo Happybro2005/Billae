@@ -3,6 +3,7 @@
 let ws;
 let speechRecognition;
 let browserTTS = false;
+let settingsData = {};
 const API_URL = window.location.origin;
 const WS_URL = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
 
@@ -203,6 +204,9 @@ function setupEventListeners() {
             saveMemory(key, val);
         }
     });
+
+    // 5. LLM Provider Change Listener
+    document.getElementById("setting-llm-provider").addEventListener("change", updateLLMSettingsUI);
 }
 
 function updateConnectionBadge(connected) {
@@ -608,25 +612,66 @@ async function deleteMemory(key) {
 
 // ----------------- Settings Panel handlers -----------------
 
+function updateLLMSettingsUI() {
+    const provider = document.getElementById("setting-llm-provider").value;
+    const baseInput = document.getElementById("setting-openai-base");
+    const modelInput = document.getElementById("setting-llm-model");
+    const keyInput = document.getElementById("setting-openai-key");
+    
+    if (provider === "openai") {
+        baseInput.disabled = false;
+        baseInput.placeholder = "https://api.openai.com/v1";
+        baseInput.value = settingsData.openai_api_base || "https://api.openai.com/v1";
+        
+        modelInput.placeholder = "gpt-4o-mini";
+        modelInput.value = settingsData.llm_model || "gpt-4o-mini";
+        
+        keyInput.disabled = false;
+        keyInput.placeholder = "Enter OpenAI API Key";
+        keyInput.value = settingsData.openai_api_key || "";
+    } else if (provider === "ollama") {
+        baseInput.disabled = false;
+        baseInput.placeholder = "http://localhost:11434";
+        baseInput.value = settingsData.ollama_api_base || "http://localhost:11434";
+        
+        modelInput.placeholder = "llama3";
+        modelInput.value = settingsData.llm_model || "llama3";
+        
+        keyInput.disabled = true;
+        keyInput.placeholder = "Not required for local Ollama";
+        keyInput.value = "";
+    } else if (provider === "gemini") {
+        baseInput.disabled = false;
+        baseInput.placeholder = "https://generativelanguage.googleapis.com/v1beta";
+        baseInput.value = settingsData.gemini_api_base || "https://generativelanguage.googleapis.com/v1beta";
+        
+        modelInput.placeholder = "gemini-1.5-flash";
+        modelInput.value = settingsData.llm_model || "gemini-1.5-flash";
+        
+        keyInput.disabled = false;
+        keyInput.placeholder = "Enter Gemini API Key";
+        keyInput.value = settingsData.gemini_api_key || "";
+    }
+}
+
 async function loadSettings() {
     try {
         const res = await fetch(`${API_URL}/api/settings`);
-        const s = await res.json();
+        settingsData = await res.json();
         
         // Set forms values
-        document.getElementById("setting-llm-provider").value = s.llm_provider || "openai";
-        document.getElementById("setting-openai-base").value = s.openai_api_base || "https://api.openai.com/v1";
-        document.getElementById("setting-llm-model").value = s.llm_model || "gpt-4o-mini";
-        document.getElementById("setting-openai-key").value = s.openai_api_key || "";
+        document.getElementById("setting-llm-provider").value = settingsData.llm_provider || "openai";
         
-        document.getElementById("setting-tts-provider").value = s.tts_provider || "sapi5";
-        document.getElementById("setting-elevenlabs-key").value = s.elevenlabs_api_key || "";
-        document.getElementById("setting-stt-provider").value = s.stt_provider || "google";
+        updateLLMSettingsUI();
         
-        document.getElementById("setting-whatsapp-enabled").checked = s.whatsapp_enabled === "true";
+        document.getElementById("setting-tts-provider").value = settingsData.tts_provider || "sapi5";
+        document.getElementById("setting-elevenlabs-key").value = settingsData.elevenlabs_api_key || "";
+        document.getElementById("setting-stt-provider").value = settingsData.stt_provider || "google";
+        
+        document.getElementById("setting-whatsapp-enabled").checked = settingsData.whatsapp_enabled === "true";
         
         // Show QR if whatsapp is checked but not authenticated
-        toggleWhatsAppQRDisplay(s.whatsapp_enabled === "true");
+        toggleWhatsAppQRDisplay(settingsData.whatsapp_enabled === "true");
         
     } catch (e) {
         console.error("Failed to load settings:", e);
@@ -640,11 +685,29 @@ async function saveLLMSettings() {
     const key = document.getElementById("setting-openai-key").value;
     
     await updateSingleSetting("llm_provider", provider);
-    await updateSingleSetting("openai_api_base", base);
     await updateSingleSetting("llm_model", model);
-    if (key && key !== "********") {
-        await updateSingleSetting("openai_api_key", key, true);
+    
+    if (provider === "openai") {
+        await updateSingleSetting("openai_api_base", base);
+        if (key && key !== "********") {
+            await updateSingleSetting("openai_api_key", key, true);
+            settingsData.openai_api_key = key;
+        }
+        settingsData.openai_api_base = base;
+    } else if (provider === "ollama") {
+        await updateSingleSetting("ollama_api_base", base);
+        settingsData.ollama_api_base = base;
+    } else if (provider === "gemini") {
+        await updateSingleSetting("gemini_api_base", base);
+        if (key && key !== "********") {
+            await updateSingleSetting("gemini_api_key", key, true);
+            settingsData.gemini_api_key = key;
+        }
+        settingsData.gemini_api_base = base;
     }
+    
+    settingsData.llm_provider = provider;
+    settingsData.llm_model = model;
     
     alert("LLM Configurations Saved Successfully.");
 }

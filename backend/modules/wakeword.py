@@ -2,7 +2,7 @@ import time
 import os
 import sys
 import threading
-from backend.app import logger, broadcast_ws
+from backend.app import logger, send_ui_event
 from backend import database
 from backend.modules import voice
 
@@ -29,13 +29,7 @@ def play_activation_sound():
             pass
             
     # Fallback/Addition: Ask frontend to play activation chime
-    import asyncio
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            asyncio.run_coroutine_threadsafe(broadcast_ws("play_sound", "activate"), loop)
-    except Exception:
-        pass
+    send_ui_event("play_sound", "activate")
 
 def wake_up():
     """Triggers assistant activation, audio feedback, and prompts the user."""
@@ -50,14 +44,8 @@ def wake_up():
     play_activation_sound()
     
     # 2. Inform Web UI
-    import asyncio
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            asyncio.run_coroutine_threadsafe(broadcast_ws("state_change", "listening"), loop)
-            asyncio.run_coroutine_threadsafe(broadcast_ws("assistant_status", "listening"), loop)
-    except Exception:
-        pass
+    send_ui_event("state_change", "listening")
+    send_ui_event("assistant_status", "listening")
         
     # 3. Say greeting
     import random
@@ -98,13 +86,7 @@ def active_listening_loop():
         consecutive_empty = 0
         
         # Broadcast user speech to UI
-        import asyncio
-        try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                asyncio.run_coroutine_threadsafe(broadcast_ws("user_message", user_input), loop)
-        except Exception:
-            pass
+        send_ui_event("user_message", user_input)
             
         # Process the command via LLM
         from backend.modules.llm import process_voice_interaction
@@ -121,14 +103,8 @@ def active_listening_loop():
     logger.info("Billae is now sleeping (low-power wake word mode active).")
     
     # Inform Web UI
-    import asyncio
-    try:
-        loop = asyncio.get_event_loop()
-        if loop.is_running():
-            asyncio.run_coroutine_threadsafe(broadcast_ws("state_change", "idle"), loop)
-            asyncio.run_coroutine_threadsafe(broadcast_ws("assistant_status", "sleeping"), loop)
-    except Exception:
-        pass
+    send_ui_event("state_change", "idle")
+    send_ui_event("assistant_status", "sleeping")
 
 def start_listening(stop_checker):
     """Starts the background wake-word listener thread."""

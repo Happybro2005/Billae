@@ -1,6 +1,6 @@
 import time
 import datetime
-from backend.app import logger, broadcast_ws
+from backend.app import logger, send_ui_event
 from backend import database
 from backend.modules import voice
 
@@ -56,13 +56,7 @@ def check_and_trigger_reminders():
                 database.update_reminder_status(rem['id'], "Triggered")
                 
                 # Send WebSocket alert to UI
-                import asyncio
-                try:
-                    loop = asyncio.get_event_loop()
-                    if loop.is_running():
-                        asyncio.run_coroutine_threadsafe(broadcast_ws("reminder_alert", rem['message']), loop)
-                except Exception:
-                    pass
+                send_ui_event("reminder_alert", rem['message'])
                 
                 # Speak the reminder aloud
                 voice.speak(f"Reminder: {rem['message']}")
