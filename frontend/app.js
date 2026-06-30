@@ -712,6 +712,48 @@ async function saveLLMSettings() {
     alert("LLM Configurations Saved Successfully.");
 }
 
+async function testLLMConnection() {
+    const provider = document.getElementById("setting-llm-provider").value;
+    const base = document.getElementById("setting-openai-base").value;
+    const model = document.getElementById("setting-llm-model").value;
+    const key = document.getElementById("setting-openai-key").value;
+    
+    const resultDiv = document.getElementById("test-connection-result");
+    resultDiv.style.display = "block";
+    resultDiv.style.color = "var(--text-muted)";
+    resultDiv.innerText = "Testing connection...";
+    
+    try {
+        const res = await fetch(`${API_URL}/api/settings/test`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                provider: provider,
+                base_url: base,
+                model: model,
+                api_key: key
+            })
+        });
+        
+        if (res.ok) {
+            const data = await res.json();
+            if (data.status === "success") {
+                resultDiv.style.color = "#22c55e"; // Success green
+                resultDiv.innerText = `${data.message} Response preview: "${data.response}"`;
+            } else {
+                resultDiv.style.color = "#ef4444"; // Error red
+                resultDiv.innerText = `Connection Failed: ${data.message}`;
+            }
+        } else {
+            resultDiv.style.color = "#ef4444";
+            resultDiv.innerText = `HTTP Error ${res.status}: ${res.statusText}`;
+        }
+    } catch (e) {
+        resultDiv.style.color = "#ef4444";
+        resultDiv.innerText = `Network Error: ${e.message}`;
+    }
+}
+
 async function saveVoiceSettings() {
     const tts = document.getElementById("setting-tts-provider").value;
     const elKey = document.getElementById("setting-elevenlabs-key").value;

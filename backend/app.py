@@ -89,6 +89,12 @@ class SettingUpdate(BaseModel):
     value: str
     encrypt: bool = False
 
+class ConnectionTestRequest(BaseModel):
+    provider: str
+    base_url: str = ""
+    model: str = ""
+    api_key: str = ""
+
 class TaskCreate(BaseModel):
     title: str
     description: str = ""
@@ -138,6 +144,21 @@ def update_setting(setting: SettingUpdate):
         return {"status": "success"}
     except Exception as e:
         logger.error(f"Error updating setting {setting.key}: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/settings/test")
+def test_settings_connection(test_req: ConnectionTestRequest):
+    try:
+        from backend.modules.llm import test_llm_connection
+        res = test_llm_connection(
+            test_req.provider,
+            test_req.base_url,
+            test_req.model,
+            test_req.api_key
+        )
+        return res
+    except Exception as e:
+        logger.error(f"Error during connection test: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/tasks")

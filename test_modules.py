@@ -135,7 +135,7 @@ class TestBillaeCore(unittest.TestCase):
             database.set_setting("llm_provider", "gemini")
             database.set_setting("gemini_api_key", "")
             res = llm.call_llm_api([{"role": "user", "content": "hello"}])
-            self.assertEqual(res, "")
+            self.assertTrue(res.startswith("Error:"))
         finally:
             if orig_provider:
                 database.set_setting("llm_provider", orig_provider)

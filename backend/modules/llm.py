@@ -46,17 +46,23 @@ def build_system_prompt() -> str:
     return SYSTEM_PROMPT_TEMPLATE.format(current_time=now, user_memories=memories_block)
 
 def call_llm_api(messages: list) -> str:
-    """Invokes the configured LLM API (OpenAI or Ollama) with error fallbacks."""
+    """Invokes the configured LLM API (OpenAI, Ollama, or Gemini) with detailed logging and diagnostics."""
     provider = database.get_setting("llm_provider", "openai")
     model = database.get_setting("llm_model", "gpt-4o-mini")
+    
+    logger.info(f"LLM API Call - Selected Provider: '{provider}', Model: '{model}'")
     
     if provider == "openai":
         api_key = database.get_setting("openai_api_key")
         api_base = database.get_setting("openai_api_base", "https://api.openai.com/v1")
         
+        key_status = f"Found (length: {len(api_key)})" if api_key else "Missing"
+        logger.info(f"OpenAI configurations - Base URL: {api_base}, API Key: {key_status}")
+        
         if not api_key:
-            logger.warning("OpenAI API key not set. Falling back to local offline parser.")
-            return ""
+            err_msg = "Error: OpenAI API key is not configured in Settings."
+            logger.warning(err_msg)
+            return err_msg
             
         try:
             headers = {
@@ -69,19 +75,27 @@ def call_llm_api(messages: list) -> str:
                 "temperature": 0.7,
                 "max_tokens": 500
             }
-            res = requests.post(f"{api_base}/chat/completions", headers=headers, json=payload, timeout=15)
+            url = f"{api_base}/chat/completions"
+            logger.info(f"OpenAI Request - URL: {url}")
+            res = requests.post(url, headers=headers, json=payload, timeout=15)
+            logger.info(f"OpenAI Response - Status Code: {res.status_code}")
+            
             if res.status_code == 200:
                 data = res.json()
                 return data["choices"][0]["message"]["content"]
             else:
-                logger.error(f"OpenAI API failed with status {res.status_code}: {res.text}")
-                return ""
+                err_msg = f"Error: [OpenAI API {res.status_code}] {res.text}"
+                logger.error(err_msg)
+                return err_msg
         except Exception as e:
-            logger.error(f"Error calling OpenAI API: {e}")
-            return ""
+            err_msg = f"Error: [OpenAI Exception] {e}"
+            logger.error(err_msg)
+            return err_msg
             
     elif provider == "ollama":
         api_base = database.get_setting("ollama_api_base", "http://localhost:11434")
+        logger.info(f"Ollama configurations - Base URL: {api_base}")
+        
         try:
             payload = {
                 "model": model,
@@ -91,22 +105,37 @@ def call_llm_api(messages: list) -> str:
                     "temperature": 0.7
                 }
             }
-            res = requests.post(f"{api_base}/api/chat", json=payload, timeout=20)
+            url = f"{api_base}/api/chat"
+            logger.info(f"Ollama Request - URL: {url}")
+            res = requests.post(url, json=payload, timeout=20)
+            logger.info(f"Ollama Response - Status Code: {res.status_code}")
+            
             if res.status_code == 200:
                 data = res.json()
                 return data["message"]["content"]
             else:
-                logger.error(f"Ollama API failed with status {res.status_code}")
-                return ""
+                err_msg = f"Error: [Ollama API {res.status_code}] Failed to call local model."
+                logger.error(err_msg)
+                return err_msg
         except Exception as e:
-            logger.error(f"Error calling Ollama API: {e}")
-            return ""
-
+            err_msg = f"Error: [Ollama Exception] {e}"
+            logger.error(err_msg)
+            return err_msg
+            
     elif provider == "gemini":
         api_key = database.get_setting("gemini_api_key")
+        api_base = database.get_setting("gemini_api_base", "https://generativelanguage.googleapis.com/v1beta")
+        if not api_base:
+            api_base = "https://generativelanguage.googleapis.com/v1beta"
+            
+        key_status = f"Found (length: {len(api_key)})" if api_key else "Missing"
+        logger.info(f"Gemini configurations - Base URL: {api_base}, API Key: {key_status}")
+        
         if not api_key:
-            logger.warning("Gemini API key not set. Falling back to local offline parser.")
-            return ""
+            err_msg = "Error: Gemini API key is not configured in Settings."
+            logger.warning(err_msg)
+            return err_msg
+            
         try:
             contents = []
             system_instruction_text = ""
@@ -126,11 +155,7 @@ def call_llm_api(messages: list) -> str:
                         "parts": [{"text": content}]
                     })
             
-            # Map default or empty model to gemini-1.5-flash
             gemini_model = model if model else "gemini-1.5-flash"
-            api_base = database.get_setting("gemini_api_base", "https://generativelanguage.googleapis.com/v1beta")
-            if not api_base:
-                api_base = "https://generativelanguage.googleapis.com/v1beta"
             url = f"{api_base}/models/{gemini_model}:generateContent?key={api_key}"
             
             payload = {
@@ -145,22 +170,133 @@ def call_llm_api(messages: list) -> str:
                 "maxOutputTokens": 500
             }
             
+            logger.info(f"Gemini Request - URL (key redacted): {api_base}/models/{gemini_model}:generateContent")
             res = requests.post(url, json=payload, timeout=20)
+            logger.info(f"Gemini Response - Status Code: {res.status_code}")
+            
             if res.status_code == 200:
                 data = res.json()
                 try:
-                    return data["candidates"][0]["content"]["parts"][0]["text"]
-                except (KeyError, IndexError) as e:
-                    logger.error(f"Error parsing Gemini response: {e}. Raw response: {res.text}")
-                    return ""
+                    candidates = data.get("candidates", [])
+                    if not candidates:
+                        return "[No response candidates returned by Gemini]"
+                    
+                    content_obj = candidates[0].get("content", {})
+                    parts = content_obj.get("parts", [])
+                    if parts:
+                        return parts[0].get("text", "")
+                    else:
+                        if "finishReason" in candidates[0]:
+                            return f"[No text generated. Finish reason: {candidates[0]['finishReason']}]"
+                        return "[No text parts generated by Gemini]"
+                except Exception as e:
+                    err_msg = f"Error: [Gemini Parse Error] Failed to parse response payload: {e}. Raw response: {res.text}"
+                    logger.error(err_msg)
+                    return err_msg
             else:
-                logger.error(f"Gemini API failed with status {res.status_code}: {res.text}")
-                return ""
+                err_msg = f"Error: [Gemini API {res.status_code}] {res.text}"
+                logger.error(err_msg)
+                return err_msg
         except Exception as e:
-            logger.error(f"Error calling Gemini API: {e}")
-            return ""
+            err_msg = f"Error: [Gemini Exception] {e}"
+            logger.error(err_msg)
+            return err_msg
             
-    return ""
+    return "Error: Unknown LLM provider selected."
+
+def test_llm_connection(provider: str, base_url: str, model: str, api_key: str) -> dict:
+    """Performs a diagnostic connection test for the selected LLM provider settings."""
+    logger.info(f"Testing LLM connection - Provider: {provider}, Model: {model}, Base URL: {base_url}")
+    
+    # Decrypt if using existing saved token ("********")
+    if api_key == "********":
+        if provider == "openai":
+            api_key = database.get_setting("openai_api_key")
+        elif provider == "gemini":
+            api_key = database.get_setting("gemini_api_key")
+            
+    try:
+        if provider == "openai":
+            if not api_key:
+                return {"status": "error", "message": "API Key is missing."}
+            headers = {
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json"
+            }
+            payload = {
+                "model": model if model else "gpt-4o-mini",
+                "messages": [{"role": "user", "content": "ping"}],
+                "max_tokens": 10
+            }
+            url = f"{base_url}/chat/completions"
+            logger.info(f"Test Connection Request - URL: {url}")
+            res = requests.post(url, headers=headers, json=payload, timeout=10)
+            logger.info(f"Test Connection Response - Status Code: {res.status_code}")
+            if res.status_code == 200:
+                content = res.json()["choices"][0]["message"]["content"]
+                return {"status": "success", "message": "Connection successful!", "response": content}
+            else:
+                return {"status": "error", "message": f"API returned HTTP status {res.status_code}: {res.text}"}
+                
+        elif provider == "ollama":
+            payload = {
+                "model": model if model else "llama3",
+                "messages": [{"role": "user", "content": "ping"}],
+                "stream": False,
+                "options": {"num_predict": 10}
+            }
+            url = f"{base_url}/api/chat"
+            logger.info(f"Test Connection Request - URL: {url}")
+            res = requests.post(url, json=payload, timeout=10)
+            logger.info(f"Test Connection Response - Status Code: {res.status_code}")
+            if res.status_code == 200:
+                content = res.json()["message"]["content"]
+                return {"status": "success", "message": "Connection successful!", "response": content}
+            else:
+                return {"status": "error", "message": f"Ollama API returned HTTP status {res.status_code}"}
+                
+        elif provider == "gemini":
+            if not api_key:
+                return {"status": "error", "message": "API Key is missing."}
+            
+            gemini_model = model if model else "gemini-1.5-flash"
+            url = f"{base_url}/models/{gemini_model}:generateContent?key={api_key}"
+            payload = {
+                "contents": [{"role": "user", "parts": [{"text": "ping"}]}],
+                "generationConfig": {"maxOutputTokens": 50}
+            }
+            logger.info(f"Test Connection Request - URL: {base_url}/models/{gemini_model}:generateContent")
+            res = requests.post(url, json=payload, timeout=10)
+            logger.info(f"Test Connection Response - Status Code: {res.status_code}")
+            if res.status_code == 200:
+                data = res.json()
+                try:
+                    candidates = data.get("candidates", [])
+                    if not candidates:
+                        return {"status": "error", "message": "No candidates returned by Gemini API."}
+                    
+                    content_obj = candidates[0].get("content", {})
+                    parts = content_obj.get("parts", [])
+                    if parts:
+                        content = parts[0].get("text", "")
+                        return {"status": "success", "message": "Connection successful!", "response": content}
+                    else:
+                        finish_reason = candidates[0].get("finishReason", "UNKNOWN")
+                        return {
+                            "status": "success", 
+                            "message": f"Connection successful! (Note: Thinking/response token limit reached. Finish reason: {finish_reason})", 
+                            "response": f"Raw JSON response: {res.text}"
+                        }
+                except Exception as e:
+                    return {"status": "error", "message": f"Failed to parse response: {e}. Raw: {res.text}"}
+            else:
+                return {"status": "error", "message": f"Gemini API returned HTTP status {res.status_code}: {res.text}"}
+                
+    except Exception as e:
+        logger.error(f"Test Connection Exception: {e}")
+        return {"status": "error", "message": f"Exception encountered: {str(e)}"}
+        
+    return {"status": "error", "message": "Unsupported configuration settings."}
 
 def rule_based_offline_parser(user_text: str) -> str:
     """Offline backup command router using simple phrase matching."""
